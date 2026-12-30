@@ -222,8 +222,8 @@ func TestManifest(t *testing.T) {
 		t.Fatalf("manifest schema_version = %v, want %s", manifest["schema_version"], SchemaVersion)
 	}
 	files, ok := manifest["files"].(map[string]any)
-	if !ok || len(files) != 17 {
-		t.Fatalf("manifest files = %v, want 17 entries", manifest["files"])
+	if !ok || len(files) != 18 {
+		t.Fatalf("manifest files = %v, want 18 entries", manifest["files"])
 	}
 	for key, relative := range files {
 		rel, _ := relative.(string)
@@ -838,6 +838,16 @@ func TestConformance(t *testing.T) {
 				if got != c["output"].(string) {
 					t.Fatalf("ci output mismatch:\n got: %q\nwant: %q", got, c["output"])
 				}
+			})
+		}
+	})
+
+	t.Run("sarif_import", func(t *testing.T) {
+		for _, c := range casesOf(t, load("sarif_import")) {
+			c := c
+			t.Run(caseID(c), func(t *testing.T) {
+				got := FromSarif(c["input"])
+				assertJSONEqual(t, got, c["output"])
 			})
 		}
 	})
