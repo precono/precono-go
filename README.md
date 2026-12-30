@@ -17,6 +17,7 @@ Go 1.22 or later. It ships:
 - profile and profile-registry validation (namespace lint, extension
   declarations, strict code lifecycle checks);
 - SARIF, LSP, LSP code-action and OTLP projections;
+- SARIF 2.1.0 ingestion (`FromSarif`);
 - derived computations (content keys, baselines, multiplicity escalation,
   profile digests, attestations, code resolution, profile descriptions);
 - policy evaluation and application;
@@ -130,6 +131,9 @@ Canonical JSON and identity:
 
 Projections: `ToSARIF`, `ToLSP`, `ToLSPCodeActions`, `ToOTLP`.
 
+Ingestion: `FromSarif` (SARIF 2.1.0 log or array of logs to a `Diagnostics`
+payload).
+
 Derived: `FilterByArtifacts`, `EscalateMultiplicity`, `Baseline` (with `Diff`
 and `Update`), `Attestation`.
 
@@ -188,10 +192,10 @@ Exit codes: `0` success, `1` validation or parse error, `2` usage or I/O error.
 
 The [`precono-testsuite`](https://github.com/precono/precono-testsuite)
 submodule is pinned to the schema 0.3.0 contract. `go test ./...` runs every
-vector file in `testsuite/manifest.json` — **17 vector files, 428 cases**
+vector file in `testsuite/manifest.json` — **18 vector files, 440 cases**
 (plus the 5 enum vocabularies in `enums.json`) — as individual subtests
 through the public API. `testsuite` is pinned to
-`b91d59b305ef3827bfa0cdafa49a238e3c9f2cae`; `precono-schema` tracks its
+`299578328aba7c278e6bca7c8c69d5d3af23ed54`; `precono-schema` tracks its
 `origin/main` (`045c1b9a734a92e7b941b0537faf55f8b8b16f4f`).
 
 ```sh
@@ -209,6 +213,7 @@ gofmt -l .             # must print nothing
 | `models.go` | value models and parse/serialize |
 | `canonical.go`, `enums.go`, `registry.go`, `derived.go` | canonical JSON, enums, registry, derived computations |
 | `projections.go`, `policy.go`, `stream.go` | projections, policy evaluation, stream helpers |
+| `sarif.go` | SARIF 2.1.0 ingestion |
 | `federation.go`, `fixes.go`, `agent.go`, `migrate.go`, `ci_outputs.go`, `classification.go` | federation, fix applier, agent context, migration, CI outputs, classification |
 | `cmd/precono/main.go` | the `precono` CLI |
 | `conformance_test.go`, `edge_test.go` | conformance vectors and unit tests |
