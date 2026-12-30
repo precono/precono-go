@@ -1,7 +1,6 @@
 package precono
 
 import (
-	"fmt"
 	"sort"
 	"unicode/utf8"
 )
@@ -166,12 +165,8 @@ func ApplyFixes(sources map[string]string, diagnostics any, unsafe ...bool) (*Fi
 				continue
 			}
 			replacement := ""
-			if v, present := edit["replacement"]; present && v != nil {
-				if s, ok := v.(string); ok {
-					replacement = s
-				} else {
-					replacement = fmt.Sprint(v)
-				}
+			if s, ok := edit["replacement"].(string); ok {
+				replacement = s
 			}
 			accepted[artifact] = append(accepted[artifact], acceptedEdit{
 				start:       start,

@@ -1063,7 +1063,10 @@ func diagnosticMapsFromAny(diagnostics any) ([]map[string]any, error) {
 		if items, ok := v["diagnostics"]; ok {
 			return diagnosticMapsFromAny(items)
 		}
-		return []map[string]any{v}, nil
+		if _, hasCode := v["code"]; hasCode {
+			return []map[string]any{v}, nil
+		}
+		return []map[string]any{}, nil
 	case []map[string]any:
 		out := make([]map[string]any, len(v))
 		copy(out, v)

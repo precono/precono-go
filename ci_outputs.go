@@ -43,26 +43,21 @@ func locationStartPosition(location map[string]any) map[string]any {
 	return start
 }
 
-func locationArtifactValue(location map[string]any) (any, bool) {
+func locationArtifactString(location map[string]any) (string, bool) {
 	if location == nil {
-		return nil, false
+		return "", false
 	}
 	artifact, present := location["artifact"]
 	if !present || artifact == nil {
-		return nil, false
+		return "", false
 	}
-	return artifact, true
+	s, ok := artifact.(string)
+	return s, ok
 }
 
 func artifactAsString(location map[string]any) string {
-	artifact, ok := locationArtifactValue(location)
-	if !ok {
-		return ""
-	}
-	if s, ok := artifact.(string); ok {
-		return s
-	}
-	return ""
+	artifact, _ := locationArtifactString(location)
+	return artifact
 }
 
 // ToGitHubAnnotations renders one GitHub Actions annotation line per
@@ -81,8 +76,8 @@ func ToGitHubAnnotations(diagnostics any) string {
 		}
 		props := []string{}
 		if location, ok := diagnostic["location"].(map[string]any); ok {
-			if artifact, present := locationArtifactValue(location); present {
-				props = append(props, "file="+escapeGitHubProperty(toStringValue(artifact)))
+			if artifact, present := locationArtifactString(location); present {
+				props = append(props, "file="+escapeGitHubProperty(artifact))
 			}
 			if position := locationStartPosition(location); position != nil {
 				if line, ok := intValue(position["line"]); ok && position["line"] != nil {
@@ -93,8 +88,14 @@ func ToGitHubAnnotations(diagnostics any) string {
 				}
 			}
 		}
-		props = append(props, "title="+escapeGitHubProperty(diagnosticString(diagnostic, "code")))
-		out.WriteString("::" + command + " " + strings.Join(props, ",") + "::" +
+		if code, present := diagnostic["code"]; present && code != nil {
+			props = append(props, "title="+escapeGitHubProperty(toStringValue(code)))
+		}
+		prefix := "::" + command
+		if len(props) > 0 {
+			prefix += " " + strings.Join(props, ",")
+		}
+		out.WriteString(prefix + "::" +
 			escapeGitHubMessage(diagnosticString(diagnostic, "message")) + "\n")
 	}
 	return out.String()
@@ -112,19 +113,20 @@ func junitLocation(diagnostic map[string]any) string {
 	if !ok {
 		return ""
 	}
-	pieces := []string{}
-	if artifact, present := locationArtifactValue(location); present {
-		pieces = append(pieces, toStringValue(artifact))
+	artifact := artifactAsString(location)
+	if artifact == "" {
+		return ""
 	}
-	if position := locationStartPosition(location); position != nil {
-		if line, ok := intValue(position["line"]); ok && position["line"] != nil {
-			pieces = append(pieces, strconv.Itoa(line))
-			if column, ok := intValue(position["column"]); ok && position["column"] != nil {
-				pieces = append(pieces, strconv.Itoa(column))
+	position := artifact
+	if start := locationStartPosition(location); start != nil {
+		if line, ok := intValue(start["line"]); ok && start["line"] != nil {
+			position += ":" + strconv.Itoa(line)
+			if column, ok := intValue(start["column"]); ok && start["column"] != nil {
+				position += ":" + strconv.Itoa(column)
 			}
 		}
 	}
-	return strings.Join(pieces, ":")
+	return position
 }
 
 func junitClassName(diagnostic map[string]any) string {
@@ -132,11 +134,11 @@ func junitClassName(diagnostic map[string]any) string {
 	if !ok {
 		return "precono"
 	}
-	artifact, present := locationArtifactValue(location)
-	if !present {
+	artifact := artifactAsString(location)
+	if artifact == "" {
 		return "precono"
 	}
-	return toStringValue(artifact)
+	return artifact
 }
 
 // ToJUnit renders diagnostics as a JUnit XML testsuite.

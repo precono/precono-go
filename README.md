@@ -27,6 +27,8 @@ Go 1.22 or later. It ships:
 - schema migration from 0.1/0.2 documents to 0.3.0;
 - CI-native outputs: GitHub Actions annotations, JUnit XML, Checkstyle XML and
   Code Climate JSON;
+- data classification helpers: rank resolution, effective classification,
+  redaction for sinks and sink-policy restriction;
 - the `precono` command-line interface.
 
 ## Installation
@@ -147,6 +149,11 @@ Migration: `Migrate` (0.1/0.2 to 0.3.0, including legacy Location fields).
 CI outputs: `ToGitHubAnnotations`, `ToJUnit`, `ToCheckstyle`,
 `ToCodeClimate`.
 
+Classification: `ClassificationRank`, `MostRestrictiveClassification`
+(aliased as `ResolveClassification`), `EffectiveClassification`, `RedactValue`,
+`RedactFields`, `RedactMessage`, `RestrictForSink`, `RestrictSinks`,
+`SinkPolicy` and the `Redacted` placeholder.
+
 ## CLI
 
 ```sh
@@ -157,6 +164,7 @@ precono schema [NAME]
 precono version
 precono migrate FILE
 precono fix [--unsafe] [--in-place] DIAGNOSTICS_FILE ARTIFACT_FILE...
+precono context [--budget N] FILE...
 ```
 
 - `validate` reads JSON documents, JSON arrays of documents or JSONL, detects
@@ -171,6 +179,8 @@ precono fix [--unsafe] [--in-place] DIAGNOSTICS_FILE ARTIFACT_FILE...
   (offsets are Unicode scalar values; conflicting edits are skipped). With
   `--in-place` changed artifacts are rewritten; the result JSON
   (`sources`, `applied`, `skipped`) is printed as canonical JSON.
+- `context` renders the diagnostics of the given files as deterministic agent
+  context text, optionally truncated to a token budget.
 
 Exit codes: `0` success, `1` validation or parse error, `2` usage or I/O error.
 
@@ -199,7 +209,7 @@ gofmt -l .             # must print nothing
 | `models.go` | value models and parse/serialize |
 | `canonical.go`, `enums.go`, `registry.go`, `derived.go` | canonical JSON, enums, registry, derived computations |
 | `projections.go`, `policy.go`, `stream.go` | projections, policy evaluation, stream helpers |
-| `federation.go`, `fixes.go`, `agent.go`, `migrate.go`, `ci_outputs.go` | federation, fix applier, agent context, migration, CI outputs |
+| `federation.go`, `fixes.go`, `agent.go`, `migrate.go`, `ci_outputs.go`, `classification.go` | federation, fix applier, agent context, migration, CI outputs, classification |
 | `cmd/precono/main.go` | the `precono` CLI |
 | `conformance_test.go`, `edge_test.go` | conformance vectors and unit tests |
 | `precono-schema/`, `testsuite/` | git submodules (schema 0.3.0, conformance vectors) |

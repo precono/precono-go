@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/precono/precono-go"
@@ -21,6 +22,7 @@ Commands:
   canonicalize  Print RFC 8785 (JCS) canonical JSON of a JSON document
   collect       Collect Diagnostic messages from JSON/JSONL into one Diagnostics payload
   fix           Apply machine-applicable diagnostic fixes to artifact files
+  context       Render diagnostics as deterministic agent-context text
   migrate       Migrate a 0.1/0.2 Precono document to the 0.3.0 shape
   schema        List schema targets or print one embedded schema document
   version       Show the precono version
@@ -76,6 +78,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return c.runFix(args[1:])
 	case "migrate":
 		return c.runMigrate(args[1:])
+	case "context":
+		return c.runContext(args[1:])
 	default:
 		fmt.Fprintf(stderr, "precono: unknown command %q\n", command)
 		fmt.Fprint(stderr, usageText)
@@ -625,6 +629,98 @@ func extractDiagnostics(target string, document any) ([]*precono.Diagnostic, err
 		}
 	}
 	return []*precono.Diagnostic{}, nil
+}
+
+// ---- context ----------------------------------------------------------------
+
+func (c *cli) runContext(args []string) int {
+	budget := 0
+	hasBudget := false
+	files := []string{}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--budget":
+			if i+1 >= len(args) {
+				return c.usageError("precono context: --budget requires an integer")
+			}
+			n, err := strconv.Atoi(args[i+1])
+			if err != nil || n < 0 {
+				return c.usageError("precono context: --budget requires a non-negative integer")
+			}
+			budget = n
+			hasBudget = true
+			i++
+		case strings.HasPrefix(arg, "--budget="):
+			n, err := strconv.Atoi(strings.TrimPrefix(arg, "--budget="))
+			if err != nil || n < 0 {
+				return c.usageError("precono context: --budget requires a non-negative integer")
+			}
+			budget = n
+			hasBudget = true
+		case arg == "-h" || arg == "--help":
+			fmt.Fprintln(c.stdout, "Usage: precono context [--budget N] FILE...")
+			return exitOK
+		case arg == "--":
+			files = append(files, args[i+1:]...)
+			i = len(args)
+		case strings.HasPrefix(arg, "-") && arg != "-":
+			return c.usageError("precono context: unknown option " + arg)
+		default:
+			files = append(files, arg)
+		}
+	}
+	if len(files) == 0 {
+		return c.usageError("Usage: precono context [--budget N] FILE...")
+	}
+
+	collected := []*precono.Diagnostic{}
+	for _, path := range files {
+		text, err := readTextFile(path)
+		if err != nil {
+			fmt.Fprintf(c.stderr, "precono: cannot read %s: %v\n", path, err)
+			return exitUsage
+		}
+		documents, err := loadDocuments(text)
+		if err != nil {
+			fmt.Fprintf(c.stderr, "%s: invalid JSON: %v\n", path, err)
+			return exitInvalid
+		}
+		for _, document := range documents {
+			target := precono.DetectDocumentTarget(document)
+			if target == "" {
+				fmt.Fprintf(c.stderr, "%s: cannot determine Precono message type\n", path)
+				return exitInvalid
+			}
+			violations := validateDocument(target, document, nil, false)
+			if len(violations) > 0 {
+				for _, violation := range violations {
+					reportViolation(c.stdout, path, violation)
+				}
+				return exitInvalid
+			}
+			extracted, err := extractDiagnostics(target, document)
+			if err != nil {
+				fmt.Fprintf(c.stderr, "precono context: %v\n", err)
+				return exitInvalid
+			}
+			collected = append(collected, extracted...)
+		}
+	}
+
+	var rendered string
+	var renderErr error
+	if hasBudget {
+		rendered, renderErr = precono.ToAgentContext(collected, budget)
+	} else {
+		rendered, renderErr = precono.ToAgentContext(collected)
+	}
+	if renderErr != nil {
+		fmt.Fprintf(c.stderr, "precono context: %v\n", renderErr)
+		return exitInvalid
+	}
+	fmt.Fprint(c.stdout, rendered)
+	return exitOK
 }
 
 // ---- migrate ----------------------------------------------------------------

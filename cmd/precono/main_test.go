@@ -584,3 +584,41 @@ func normalizeExpectedFixOutput(output map[string]any, paths map[string]string) 
 		"skipped": output["skipped"],
 	}
 }
+
+func TestContextCommand(t *testing.T) {
+	dir := t.TempDir()
+	diagnostic := writeTempFile(t, dir, "d.json", validDiagnostic)
+	payload := writeTempFile(t, dir, "p.json", `{"diagnostics":[`+validDiagnostic+`]}`)
+
+	code, stdout, stderr := runCLI(t, "context", diagnostic, payload)
+	if code != 0 {
+		t.Fatalf("context: code=%d stderr=%q", code, stderr)
+	}
+	want := "precono diagnostics: 2 of 2\n" +
+		"- [error] ACME_PARSE_ERROR: Bad token\n" +
+		"- [error] ACME_PARSE_ERROR: Bad token\n"
+	if stdout != want {
+		t.Fatalf("context output = %q, want %q", stdout, want)
+	}
+
+	code, stdout, _ = runCLI(t, "context", "--budget", "1", diagnostic)
+	if code != 0 || stdout != "precono diagnostics: 0 of 1\n" {
+		t.Fatalf("context --budget: code=%d stdout=%q", code, stdout)
+	}
+
+	invalid := writeTempFile(t, dir, "invalid.json",
+		`{"code":"ACME_PARSE_ERROR","severity":"critical","message":"m","source":"acme"}`)
+	code, stdout, _ = runCLI(t, "context", invalid)
+	if code != 1 || !strings.Contains(stdout, "/severity [enum]") {
+		t.Fatalf("context invalid: code=%d stdout=%q", code, stdout)
+	}
+
+	code, _, _ = runCLI(t, "context")
+	if code != 2 {
+		t.Fatalf("context no files: code=%d", code)
+	}
+	code, _, _ = runCLI(t, "context", "--budget", "nope", diagnostic)
+	if code != 2 {
+		t.Fatalf("context bad budget: code=%d", code)
+	}
+}
