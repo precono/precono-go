@@ -14,6 +14,15 @@ var (
 	)
 )
 
+func isLegacyLocationKey(key string) bool {
+	for _, legacy := range legacyLocationKeys {
+		if key == legacy {
+			return true
+		}
+	}
+	return false
+}
+
 // Migrate returns a deep-copied document migrated to the 0.3.0 wire shape:
 // legacy 0.1/0.2 schema_version values are bumped to 0.3.0 and legacy Location
 // fields (document, element_id, line, column, span) are rewritten into
@@ -25,21 +34,19 @@ func Migrate(document any) any {
 func migrateValue(value any, location, root bool) any {
 	switch v := value.(type) {
 	case map[string]any:
-		source := make(map[string]any, len(v))
-		for key, item := range v {
-			source[key] = item
+		working := v
+		if location || (root && isRootLocation(v)) {
+			working = migrateLocation(v)
 		}
-		if location || (root && isRootLocation(source)) {
-			source = migrateLocation(source)
-		}
-		out := make(map[string]any, len(source))
-		for key, item := range source {
+		out := make(map[string]any, len(working))
+		for key, item := range working {
 			if key == "schema_version" {
 				if s, ok := item.(string); ok && legacyVersionRe.MatchString(s) {
 					item = SchemaVersion
 				}
 			}
-			out[key] = migrateValue(item, key == "location", false)
+			childIsLocation := key == "location"
+			out[key] = migrateValue(item, childIsLocation, false)
 		}
 		return out
 	case []any:
@@ -76,57 +83,61 @@ func isRootLocation(hash map[string]any) bool {
 	return true
 }
 
-func migrateLocation(location map[string]any) map[string]any {
-	if document, present := location["document"]; present {
-		if _, hasArtifact := location["artifact"]; !hasArtifact {
-			location["artifact"] = document
-		}
-		delete(location, "document")
-	}
-	if elementID, present := location["element_id"]; present {
-		if _, hasPointer := location["pointer"]; !hasPointer {
-			location["pointer"] = elementID
-			location["pointer_scheme"] = "element-id"
-		}
-		delete(location, "element_id")
-	}
-	migrateRange(location)
-	for _, key := range legacyLocationKeys {
-		delete(location, key)
-	}
-	return location
-}
-
-func migrateRange(location map[string]any) {
+// legacyRange maps a legacy span or line/column pair onto a 0.3.0 range. A
+// valid integer span wins; otherwise present integer line/column coordinates
+// are used.
+func legacyRange(location map[string]any) map[string]any {
 	if spanRaw, present := location["span"]; present {
 		if span, ok := spanRaw.(map[string]any); ok {
 			start, hasStart := span["start"]
 			end, hasEnd := span["end"]
-			if hasStart && hasEnd {
-				location["range"] = map[string]any{
+			if hasStart && hasEnd && isIntegerValue(start) && isIntegerValue(end) {
+				return map[string]any{
 					"start": map[string]any{"offset": start},
 					"end":   map[string]any{"offset": end},
 				}
 			}
 		}
-		return
-	}
-	_, hasLine := location["line"]
-	_, hasColumn := location["column"]
-	if !hasLine && !hasColumn {
-		return
 	}
 	position := map[string]any{}
-	if line, ok := intValue(location["line"]); ok {
+	if line, present := location["line"]; present && isIntegerValue(line) {
 		position["line"] = line
 	}
-	if column, ok := intValue(location["column"]); ok {
+	if column, present := location["column"]; present && isIntegerValue(column) {
 		position["column"] = column
 	}
 	if len(position) > 0 {
-		location["range"] = map[string]any{
+		return map[string]any{
 			"start": copyMap(position),
 			"end":   copyMap(position),
 		}
 	}
+	return nil
+}
+
+func migrateLocation(location map[string]any) map[string]any {
+	out := make(map[string]any, len(location))
+	for key, value := range location {
+		if isLegacyLocationKey(key) {
+			continue
+		}
+		out[key] = value
+	}
+	if document, present := location["document"]; present {
+		if _, hasArtifact := location["artifact"]; !hasArtifact {
+			out["artifact"] = document
+		}
+	}
+	if elementID, present := location["element_id"]; present {
+		if _, hasPointer := location["pointer"]; !hasPointer {
+			out["pointer"] = elementID
+			out["pointer_scheme"] = "element-id"
+		}
+	}
+	if _, hasRange := location["range"]; !hasRange {
+		if rng := legacyRange(location); rng != nil {
+			out["range"] = rng
+		}
+	}
+	return out
 }
