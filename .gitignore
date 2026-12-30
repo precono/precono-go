@@ -1,0 +1,16 @@
+# Build artifacts
+/precono
+/precono-go
+/precono-go.exe
+*.exe
+*.test
+*.out
+
+# Coverage and tooling
+coverage.txt
+/coverage.html
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
