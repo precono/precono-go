@@ -46,6 +46,10 @@ CLI:
 go install github.com/precono/precono-go/cmd/precono@latest
 ```
 
+Prebuilt `precono` CLI archives for linux/darwin/windows on amd64/arm64 are
+attached to every GitHub release, together with `SHA256SUMS`, a deterministic
+CycloneDX 1.5 `sbom.json` and build-provenance attestations.
+
 The schema files are embedded in the package from the
 [`precono-schema`](https://github.com/precono/precono-schema) submodule, so the
 module is self-contained once downloaded.
