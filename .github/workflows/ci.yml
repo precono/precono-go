@@ -27,6 +27,9 @@ jobs:
         run: go test ./...
       - name: Vet
         run: go vet ./...
+      - name: Fuzz validation
+        if: runner.os == 'Linux'
+        run: go test -run=^$ -fuzz=FuzzValidate -fuzztime=15s .
       - name: Check formatting
         shell: bash
         run: |
