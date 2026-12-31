@@ -36,3 +36,6 @@ jobs:
             echo "$unformatted"
             exit 1
           fi
+      - name: Test release SBOM generator
+        if: runner.os == 'Linux'
+        run: bash scripts/test-sbom.sh
