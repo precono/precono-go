@@ -1,6 +1,7 @@
 package precono
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -44,13 +45,18 @@ func patternMatches(pattern, value string) bool {
 // error with keyword "unknown_target".
 func Validate(target string, value any) []ValidationError {
 	value = coerceValue(value)
+	if target != "stream_envelope" && documentFor(target) == nil {
+		return []ValidationError{{Pointer: "", Keyword: "unknown_target", Message: fmt.Sprintf("unknown Precono target: %q", target)}}
+	}
+	if payload, ok := nativeJSONPayload(value); ok {
+		if errs, ok := nativeValidate(target, payload); ok {
+			return errs
+		}
+	}
 	if target == "stream_envelope" {
 		return validateStreamEnvelope(value)
 	}
 	doc := documentFor(target)
-	if doc == nil {
-		return []ValidationError{{Pointer: "", Keyword: "unknown_target", Message: fmt.Sprintf("unknown Precono target: %q", target)}}
-	}
 	return validateNode(doc, value, "", doc)
 }
 
@@ -274,11 +280,17 @@ func profileLint(profile map[string]any) []ValidationError {
 // ValidateProfile validates a profile fragment: the profile metaschema plus
 // the namespace ownership lint rules.
 func ValidateProfile(profile any) []ValidationError {
-	payload, ok := coerceValue(profile).(map[string]any)
+	coerced := coerceValue(profile)
+	if payload, ok := nativeJSONPayload(coerced); ok {
+		if errs, ok := nativeValidateProfile(payload); ok {
+			return errs
+		}
+	}
+	payload, ok := coerced.(map[string]any)
 	if !ok {
 		return []ValidationError{{Pointer: "", Keyword: "type"}}
 	}
-	errors := Validate("profile", payload)
+	errors := validateNode(documentFor("profile"), payload, "", documentFor("profile"))
 	errors = append(errors, profileLint(payload)...)
 	return errors
 }
@@ -289,6 +301,24 @@ func ValidateProfile(profile any) []ValidationError {
 // code dictionary.
 func ValidateWithRegistry(target string, value any, profiles []map[string]any, strict bool) []ValidationError {
 	value = coerceValue(value)
+	if target == "stream_envelope" || documentFor(target) != nil {
+		if inputJSON, ok := nativeJSONPayload(value); ok {
+			allNative := true
+			for _, profile := range profiles {
+				if !isJSONShaped(profile) {
+					allNative = false
+					break
+				}
+			}
+			if allNative {
+				if profilesJSON, err := json.Marshal(profiles); err == nil {
+					if errs, ok := nativeValidateWithRegistry(target, inputJSON, string(profilesJSON), strict); ok {
+						return errs
+					}
+				}
+			}
+		}
+	}
 	errors := Validate(target, value)
 	errors = append(errors, registryErrors(target, value, profiles, strict)...)
 	return errors

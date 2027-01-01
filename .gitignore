@@ -14,3 +14,6 @@ coverage.txt
 .DS_Store
 .idea/
 .vscode/
+
+# Rust static library build output
+native/rust/target/
