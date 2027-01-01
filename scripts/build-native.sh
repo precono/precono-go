@@ -85,6 +85,7 @@ for platform in "${platforms[@]}"; do
       --remove-section='__LLVM,__cmdline' \
       --remove-section=.llvmbc \
       --remove-section=.llvmcmd \
+      --remove-section=.drectve \
       "$obj" "$stripped" 2>/dev/null; then
       cp "$obj" "$stripped"
     fi

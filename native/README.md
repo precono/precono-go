@@ -26,7 +26,7 @@ scripts/build-native.sh
 ```
 
 The script builds the crate with `opt-level=s`, `panic=abort`, and
-`codegen-units=16`, strips debug and LLVM bitcode sections from the archive
-members with `llvm-objcopy`, and repacks them with `llvm-ar` (darwin or gnu
+`codegen-units=16`, strips debug, LLVM bitcode and MinGW `.drectve` sections from the
+archive members with `llvm-objcopy`, and repacks them with `llvm-ar` (darwin or gnu
 format per platform). `native/lib/SHA256SUMS` records the checksums of the
 bundled archives.
