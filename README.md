@@ -3,11 +3,17 @@
 Go runtime for **Precono** — the shared diagnostics and logging-channel message
 contract (schema **0.3.0**).
 
-The module is standard-library only (no third-party dependencies) and requires
-Go 1.22 or later. It ships:
+The module has no third-party Go dependencies and requires Go 1.22 or later.
+Validation, profile lint/registry checks and RFC 8785 canonical JSON run in the
+Rust `precono-rs` core through the C ABI via cgo: prebuilt static libraries for
+linux/amd64, linux/arm64, darwin/amd64, darwin/arm64 and windows/amd64 are
+bundled in `native/lib/`, and the Rust sources are compiled from the published
+`precono` crate. Building with `CGO_ENABLED=0` (or on another platform) falls
+back to the pure-Go engine. It ships:
 
-- a validator driven by the embedded Precono JSON Schema files (JSON Schema
-  2020-12 subset used by Precono, plus the Precono extension keywords);
+- a validator driven by the Precono JSON Schema files embedded in both the
+  Rust core and the pure-Go fallback (JSON Schema 2020-12 subset used by
+  Precono, plus the Precono extension keywords);
 - value models for `Diagnostic`, `Location`, `Channel`, `LogEvent`,
   `Diagnostics`, `Provenance`, `StreamEnvelope` and `Policy` with the
   cross-runtime parse/serialize semantics (schema_version defaulting, unmapped
@@ -52,7 +58,9 @@ CycloneDX 1.5 `sbom.json` and build-provenance attestations.
 
 The schema files are embedded in the package from the
 [`precono-schema`](https://github.com/precono/precono-schema) submodule, so the
-module is self-contained once downloaded.
+module is self-contained once downloaded. The cgo Rust core requires a C
+compiler (gcc/clang/MSVC-compatible toolchain) at `go build` time; `native.go`
+links the bundled static library for the host platform.
 
 ## Library usage
 
@@ -204,16 +212,23 @@ through the public API. `testsuite` is pinned to
 
 ```sh
 git submodule update --init --recursive
-go test ./...          # conformance + CLI and edge unit tests
+CGO_ENABLED=1 go test ./...   # runs every vector through the Rust core
+go test -run TestNativeCore -v .   # asserts the Rust static library is linked
 go vet ./...
 gofmt -l .             # must print nothing
 ```
+
+`native/lib/` is rebuilt with `scripts/build-native.sh` from the
+`native/rust/` crate (which depends on the published `precono` 0.1.8 crate);
+it requires the Rust targets plus `llvm-ar` and `llvm-objcopy`.
+`native/lib/SHA256SUMS` records the bundled archives.
 
 ## Repository layout
 
 | Path | Content |
 |---|---|
-| `precono.go`, `schema.go`, `validation.go`, `dispatch.go` | validation engine and schema loading |
+| `precono.go`, `schema.go`, `validation.go`, `dispatch.go` | validation engine and pure-Go fallback |
+| `native.go`, `native_json.go`, `native_stub.go`, `native/` | cgo binding, C header and bundled precono-rs static libraries |
 | `models.go` | value models and parse/serialize |
 | `canonical.go`, `enums.go`, `registry.go`, `derived.go` | canonical JSON, enums, registry, derived computations |
 | `projections.go`, `policy.go`, `stream.go` | projections, policy evaluation, stream helpers |

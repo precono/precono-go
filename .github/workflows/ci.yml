@@ -26,6 +26,11 @@ jobs:
           cache: true
       - name: Test
         run: go test ./...
+      - name: Verify the Rust core is linked
+        shell: bash
+        run: |
+          CGO_ENABLED=1 go test -run TestNativeCore -v . | tee native-core.log
+          grep -q -- "--- PASS: TestNativeCore" native-core.log
       - name: Race detector
         if: runner.os == 'Linux' && matrix.go == 'stable'
         run: go test -race ./...

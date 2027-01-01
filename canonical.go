@@ -16,6 +16,9 @@ import (
 // formatted with ECMAScript Number::toString semantics and every number is
 // treated as an IEEE 754 double, and strings use minimal JSON escaping.
 func CanonicalJSON(value any) (string, error) {
+	if text, ok := nativeCanonicalValue(value); ok {
+		return text, nil
+	}
 	var b strings.Builder
 	if err := writeCanonical(&b, value); err != nil {
 		return "", err
