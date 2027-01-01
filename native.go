@@ -6,8 +6,8 @@ package precono
 #cgo CFLAGS: -I${SRCDIR}/native/include
 #cgo darwin,arm64 LDFLAGS: ${SRCDIR}/native/lib/darwin_arm64/libprecono_ffi.a
 #cgo darwin,amd64 LDFLAGS: ${SRCDIR}/native/lib/darwin_amd64/libprecono_ffi.a
-#cgo linux,amd64 LDFLAGS: ${SRCDIR}/native/lib/linux_amd64/libprecono_ffi.a -lm -ldl -lpthread -lrt -lutil
-#cgo linux,arm64 LDFLAGS: ${SRCDIR}/native/lib/linux_arm64/libprecono_ffi.a -lm -ldl -lpthread -lrt -lutil
+#cgo linux,amd64 LDFLAGS: ${SRCDIR}/native/lib/linux_amd64/libprecono_ffi.a -lm -ldl -lpthread -lrt -lutil -lgcc_s
+#cgo linux,arm64 LDFLAGS: ${SRCDIR}/native/lib/linux_arm64/libprecono_ffi.a -lm -ldl -lpthread -lrt -lutil -lgcc_s
 #cgo windows,amd64 LDFLAGS: ${SRCDIR}/native/lib/windows_amd64/libprecono_ffi.a -lws2_32 -luserenv -lbcrypt -lntdll -lole32 -ladvapi32
 
 #include <stdlib.h>
