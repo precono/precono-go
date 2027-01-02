@@ -1,7 +1,7 @@
 # Native Rust core for Go
 
 `native/rust/` is a small `staticlib`-only crate (`precono-ffi`) that exposes the
-Rust `precono` core (published crate `0.1.9`, with `serde_json`'s
+Rust `precono` core (published crate `0.3.0`, with `serde_json`'s
 `float_roundtrip` feature) through the C ABI declared in
 `native/include/precono.h`. It implements the same JSON-envelope functions used
 by the GitHub `precono-rs` `ffi` crate: `precono_validate`,
