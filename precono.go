@@ -7,7 +7,7 @@
 package precono
 
 // Version is the version of this Go runtime.
-const Version = "0.1.3"
+const Version = "0.3.0"
 
 // SchemaVersion is the Precono schema version implemented by this runtime.
 const SchemaVersion = "0.3.0"
