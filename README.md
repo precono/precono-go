@@ -219,7 +219,7 @@ gofmt -l .             # must print nothing
 ```
 
 `native/lib/` is rebuilt with `scripts/build-native.sh` from the
-`native/rust/` crate (which depends on the published `precono` 0.1.8 crate);
+`native/rust/` crate (which depends on the published `precono` 0.1.9 crate);
 it requires the Rust targets plus `llvm-ar` and `llvm-objcopy`.
 `native/lib/SHA256SUMS` records the bundled archives.
 
