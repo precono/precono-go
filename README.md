@@ -3,6 +3,8 @@
 Go runtime for **Precono** — the shared diagnostics and logging-channel message
 contract (schema **0.3.0**).
 
+The Go runtime claims the `core` conformance class.
+
 The module has no third-party Go dependencies and requires Go 1.22 or later.
 Validation, profile lint/registry checks and RFC 8785 canonical JSON run in the
 Rust `precono-rs` core through the C ABI via cgo: prebuilt static libraries for
